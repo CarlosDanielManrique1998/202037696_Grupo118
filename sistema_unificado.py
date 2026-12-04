@@ -1,65 +1,66 @@
 import time
 
 
-# Diccionario del sensor BME680 (Aporte Carlos Manrique)
-mapa_bme680 = {
-    "0x60": {"nombre": "Filtro", "status": True, "calib_val": 12, "limit": 100},
-    "0x61": {"nombre": "Gas", "status": True, "calib_val": 55, "limit": 200},
-    "0x62": {"nombre": "Humedad", "status": False, "calib_val": 88, "limit": 90}
+MAPA_BME680 = {
+    "0x60": {"nombre": "Filtro", "status": True, "calib": 12, "lim": 100},
+    "0x61": {"nombre": "Gas", "status": True, "calib": 55, "lim": 200},
+    "0x62": {"nombre": "Humedad", "status": False, "calib": 88, "lim": 90},
 }
 
-alias_bme680 = {
+ALIAS_BME680 = {
     "filtro": "0x60",
     "gas": "0x61",
-    "humedad": "0x62"
+    "humedad": "0x62",
 }
 
-# Diccionario del sensor MPU6050 (Aporte Jonathan Castaneda)
-registro_mpu = {
-    "0x3B": {"register_name": "ACCEL_XOUT_H", "bit_mask": 0xFF, "rate": 1000},
-    "0x3D": {"register_name": "ACCEL_YOUT_H", "bit_mask": 0xFF, "rate": 1000},
-    "0x6B": {"register_name": "PWR_MGMT_1", "bit_mask": 0x40, "rate": 100}
+REGISTRO_MPU6050 = {
+    "0x3B": {"nombre": "ACCEL_XOUT_H", "mascara": 0xFF, "hz": 1000},
+    "0x3D": {"nombre": "ACCEL_YOUT_H", "mascara": 0xFF, "hz": 1000},
+    "0x6B": {"nombre": "PWR_MGMT_1", "mascara": 0x40, "hz": 100},  # sleep
 }
 
 
-def monitorear_baterias():
-    chequeo_baterias = True
-    voltios = 19.5
-    ciclo_actual = 1
-    limite_muestreo = 5
-
-    while chequeo_baterias and ciclo_actual <= limite_muestreo:
-        print(f"Ciclo {ciclo_actual} | Voltaje: {voltios:.1f}V")
+def monitorear_baterias(voltios=19.5, max_ciclos=5):
+    activo = True
+    ciclo = 1
+    while activo and ciclo <= max_ciclos:
+        print(f"Ciclo {ciclo} | Voltaje: {voltios:.1f}V")
         if voltios > 30:
             print("PELIGRO: Sobretension extrema. Fusible abierto.")
-            chequeo_baterias = False
+            activo = False
             break
         elif voltios < 21:
             print("Proteccion: Desconexion por descarga profunda.")
             voltios += 1.0
-        elif 21 <= voltios <= 27.5:
+        elif voltios <= 27.5:
             print("Proteccion: Sistema en flotacion segura.")
             voltios += 0.2
         else:
             print("Proteccion: Disipador termico activado.")
             voltios -= 1.5
-        ciclo_actual += 1
+        ciclo += 1
 
 
-def control_esterilizacion():
-    temperatura = 114
-    for ciclo in range(1, 4):
-        if temperatura > 130:
+def controlar_esterilizacion(temperatura=114, max_ciclos=3):
+    sistema_activo = True
+    ciclo = 0
+    while sistema_activo and ciclo < max_ciclos:
+        error_sensor = False
+        if error_sensor:
+            print("PARADA: Falla del sensor.")
+            sistema_activo = False
+        elif temperatura > 130:
             print("ALERTA: Parada por sobretemperatura.")
-            break
+            sistema_activo = False
         elif temperatura < 115:
-            print("Calentando resistencia...")
+            print("Estado: Calentando resistencia.")
             temperatura += 2
-        elif 115 <= temperatura <= 121:
-            print("Esterilizacion en fase estable.")
+        elif temperatura <= 121:
+            print("Estado: Esterilizacion - Fase estable.")
         else:
-            print("Enfriamiento activo.")
+            print("Estado: Enfriamiento activo.")
             temperatura -= 3
+        ciclo += 1
         time.sleep(0.5)
 
 
@@ -71,22 +72,19 @@ def validar_frecuencia_red(frecuencias_nodo):
     return True
 
 
-def consultar_bme680(dato):
-    clave = alias_bme680.get(dato.strip().lower(), dato.strip().lower())
-    registro = mapa_bme680.get(clave)
-    if registro:
-        print(f"Registro {clave}: {registro}")
-    else:
-        print("Registro no encontrado.")
+def consultar_bme680(entrada):
+    clave = ALIAS_BME680.get(entrada.strip().lower(), entrada.strip().lower())
+    return MAPA_BME680.get(clave, "Registro no encontrado.")
+
+
+def consultar_mpu6050(direccion):
+    return REGISTRO_MPU6050.get(direccion.strip(), "Registro MPU no encontrado.")
 
 
 if __name__ == "__main__":
-    print("--- 1. MONITOREO DE BATERIAS ---")
     monitorear_baterias()
-    print("\n--- 2. CONTROL ESTERILIZACION ---")
-    control_esterilizacion()
-    print("\n--- 3. CONSULTA SENSOR BME680 ---")
-    consultar_bme680("gas")
-    print("\n--- 4. VALIDACION FRECUENCIA RED ---")
+    controlar_esterilizacion()
+    print(consultar_bme680("gas"))
+    print(consultar_mpu6050("0x6B"))
     historial_freq = [60.1, 59.9, 60.0, 59.6, 60.4] * 800
     print("Frecuencia OK:", validar_frecuencia_red(historial_freq))
